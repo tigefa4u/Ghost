@@ -115,6 +115,26 @@ Most Core code still looks adapters up through
 which reads this manager from the bridge. It goes once those callers receive
 their adapters from boot (PLA-666). Do not add imports of it.
 
+## Shared modules
+
+[`shared.ts`](shared.ts) starts Ghost's shared modules, the `defineModule`
+modules under [`ghost/shared/`](../shared/), such as
+[limits](../shared/limits/README.md). `startShared()` starts each one with the
+config, database and logger it needs and resolves with their public
+interfaces, `{ limits }`, a `Pick` of `SiteDependencies`. `core/boot.js` calls
+it through `composition` in `initCore`, before settings, adds the result to
+`site` and registers each instance in the
+[bridge](#the-composition-bridge).
+
+Each call stops and starts the modules again, so they read config again, as
+each boot did before, and every call returns the same instances. The modules
+live on `globalThis` under a `Symbol.for` key, so a source and a compiled copy
+of `shared.ts` in one thread start the same ones.
+
+Only bootstrap imports a shared module at runtime; other code imports its
+types, and receives its instance from boot. The `shared-modules-started-by-bootstrap`
+rule in `pnpm lint:boundaries` enforces this.
+
 ## What belongs here
 
 - **Ghost's composition.** Code that selects mechanisms, configures them for

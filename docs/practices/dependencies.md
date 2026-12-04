@@ -161,7 +161,8 @@ type is not a runtime dependency:
 - `foundation-adapter-manager-composition-only`;
 - `core-sharp-via-image-transform`;
 - `core-better-auth-via-subpaths`;
-- `public-apps-not-field-rules`.
+- `public-apps-not-field-rules`;
+- `shared-modules-started-by-bootstrap`.
 
 Every other rule, such as `support-not-application`, covers types as well.
 
@@ -178,6 +179,16 @@ The `composition-accessors` rule covers all of Ghost Core: no file other than
 `core/boot.js` imports `ghost/core/composition/`, except the file and accessor
 pairs recorded in `.dependency-cruiser-known-violations.json`.
 
+Shared modules under `ghost/shared/` have their own rules.
+`shared-modules-receive-dependencies` lets a module import nothing under
+`ghost/` except its own files and another module's `index.ts`; Support,
+Foundation and libraries are allowed. `shared-modules-started-by-bootstrap`
+lets only `ghost/bootstrap/` and other shared modules import a shared module at
+runtime. `define-module-in-shared-roots`
+lets only a module's root, `ghost/shared/<name>/index.ts`, import
+`#support/module`.
+
 `pnpm gx services report` groups the remaining violations by those decisions.
-Apart from specialist dependencies, code outside services is not checked yet.
-Apply the same rules when you change it.
+Apart from specialist dependencies, composition accessors and shared modules,
+code outside services is not checked by these rules yet. Apply the same rules
+when you change it.

@@ -127,7 +127,7 @@ export function compareKnownViolations(
 export function committedBuildOutput(repository: string) {
   const result = spawnSync(
     'git',
-    ['ls-files', '-z', '--', 'ghost/core', 'ghost/bootstrap', 'framework'],
+    ['ls-files', '-z', '--', 'ghost/core', 'ghost/bootstrap', 'ghost/shared', 'framework'],
     {
       cwd: repository,
       encoding: 'utf8',
@@ -208,14 +208,17 @@ export function readDependencyBoundaries(repository: string, files: string[] = [
     process.execPath,
     [
       cli,
-      // A checkout without framework/, ghost/bootstrap/ or contracts/, such as
-      // a test fixture, has none to scan. Scanning contracts/ directly also
-      // covers files nothing in Core or the apps imports yet.
+      // A checkout without framework/, ghost/bootstrap/, ghost/shared/ or
+      // contracts/, such as a test fixture, has none to scan. Scanning
+      // contracts/ directly also covers files nothing in Core or the apps
+      // imports yet.
       ...(files.length
         ? files
         : [
             'ghost/core',
-            ...(existsSync(path.join(repository, 'ghost/bootstrap')) ? ['ghost/bootstrap'] : []),
+            ...['ghost/bootstrap', 'ghost/shared'].filter((root) =>
+              existsSync(path.join(repository, root)),
+            ),
             'clients',
             ...['framework', 'contracts'].filter((root) => existsSync(path.join(repository, root))),
           ]),

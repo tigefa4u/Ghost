@@ -13,11 +13,12 @@
  * thread with nothing registered runs in its own process or worker.
  */
 import errors from '@tryghost/errors';
-import type { GhostAdapterManager } from '../site-dependencies';
+import type { GhostAdapterManager, SiteDependencies } from '../site-dependencies';
 
 /** The instances the bridge holds, by name. Each has one register function and one accessor file. */
 interface Registered {
   adapterManager: GhostAdapterManager;
+  limits: SiteDependencies['limits'];
 }
 
 // The registered instances live on globalThis, which each worker thread has
@@ -56,4 +57,13 @@ export function read<Name extends keyof Registered>(name: Name): Registered[Name
 /** Registers Ghost's adapter manager. Boot calls it right after the logger, before anything loads code that captures adapters. */
 export function registerAdapterManager(adapterManager: GhostAdapterManager): void {
   register('adapterManager', adapterManager);
+}
+
+/**
+ * Registers Ghost's limit service. Boot calls it in the shared phase, before
+ * settings; `gx repl` calls it too, because the models it loads check limits.
+ * `MigratorConfig.mts` does not, because nothing knex-migrator runs checks one.
+ */
+export function registerLimits(limits: SiteDependencies['limits']): void {
+  register('limits', limits);
 }
