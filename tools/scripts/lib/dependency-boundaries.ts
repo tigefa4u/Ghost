@@ -127,7 +127,7 @@ export function compareKnownViolations(
 export function committedBuildOutput(repository: string) {
   const result = spawnSync(
     'git',
-    ['ls-files', '-z', '--', 'ghost/core', 'ghost/bootstrap', 'framework'],
+    ['ls-files', '-z', '--', 'ghost/core', 'ghost/bootstrap', 'ghost/shared', 'framework'],
     {
       cwd: repository,
       encoding: 'utf8',
@@ -211,7 +211,7 @@ export function readDependencyBoundaries(repository: string, files: string[] = [
       // A checkout without one of the optional roots, such as a test fixture,
       // has none to scan. Scanning a root directly also covers files nothing
       // in Core or the apps imports yet, such as framework tests and the
-      // ghost/bin tools. ghost/shared is listed so the scan covers it once it lands.
+      // ghost/bin tools.
       ...(files.length
         ? files
         : [

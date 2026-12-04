@@ -34,8 +34,14 @@ const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function sourceExclusions(root) {
   const exclusions = ['\\.d\\.[cm]?ts$'];
-  const core = path.join(root, 'ghost/core');
-  for (const entry of readdirSync(core, { recursive: true, withFileTypes: true })) {
+  // Shared modules compile in place like Core, so their emitted JavaScript is
+  // skipped too. A checkout without ghost/shared/ has nothing there to skip.
+  const shared = path.join(root, 'ghost/shared');
+  const roots = [path.join(root, 'ghost/core'), ...(existsSync(shared) ? [shared] : [])];
+  const entries = roots.flatMap((directory) =>
+    readdirSync(directory, { recursive: true, withFileTypes: true }),
+  );
+  for (const entry of entries) {
     if (
       !entry.isFile() ||
       !/\.(?:[cm]?ts|tsx)$/.test(entry.name) ||
