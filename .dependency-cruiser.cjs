@@ -513,15 +513,24 @@ module.exports = {
       comment:
         'Core must not import bootstrap. Bootstrap composes Core and passes what it builds to the code that needs it; Core never reaches back into it.',
       severity: 'error',
+      from: { path: '^ghost/core/' },
+      to: { path: '^ghost/bootstrap/' },
+    },
+    // Core code that cannot take arguments yet reads what boot registered
+    // through an accessor in ghost/core/composition/, one file per instance.
+    // Every file that does is recorded against each accessor it imports in
+    // .dependency-cruiser-known-violations.json, so the list can only shrink:
+    // a file that starts reading another instance is a new entry, and fails.
+    {
+      name: 'composition-accessors',
+      comment:
+        'Receive this instance as an argument from boot instead. Only core/boot.js registers in ghost/core/composition/, and only the files recorded in .dependency-cruiser-known-violations.json read an accessor there.',
+      severity: 'error',
       from: {
         path: '^ghost/core/',
-        // The one exception: Core's adapter-manager service root re-exports the
-        // manager bootstrap composes, so the Core code that still looks adapters
-        // up there keeps the same instance and cache. Remove this when those
-        // consumers receive their adapters from bootstrap instead (PLA-666).
-        pathNot: '^ghost/core/server/services/adapter-manager/index\\.ts$',
+        pathNot: ['^ghost/core/boot\\.js$', '^ghost/core/composition/'],
       },
-      to: { path: '^ghost/bootstrap/' },
+      to: { path: '^ghost/core/composition/' },
     },
     // Foundation's adapter manager is composed in one place: bootstrap's adapter
     // composition builds Ghost's configured instance, and the validation CLI,
@@ -538,6 +547,8 @@ module.exports = {
       },
       to: {
         path: '^#foundation/adapter-manager$|^framework/foundation/(src|build)/adapter-manager/',
+        // Its types, such as Core's GhostAdapterManager, build nothing.
+        dependencyTypesNot: ['type-only', 'type-import'],
       },
     },
     // ============================================================

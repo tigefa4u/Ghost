@@ -260,7 +260,64 @@ it('rejects known violations for standard services, duplicates and non-service r
   assert.throws(() => readKnownViolations(f.root));
 });
 
-it('keeps the checked-in known violations limited to legacy services', () => {
+it('records each Core file against the composition accessor it reads, so the list only shrinks', (t) => {
+  const bridge = 'ghost/core/composition/index.ts';
+  const adapters = 'ghost/core/composition/adapter-manager.ts';
+  const limits = 'ghost/core/composition/limits.ts';
+  const model = 'ghost/core/server/models/user.js';
+  const busy = `${services}/busy/index.js`;
+  const read = (accessor: string) => `require('../../composition/${accessor}');`;
+  const f = fixture(t, {
+    [bridge]: 'export function read() {}',
+    [adapters]: "import { read } from './index'; export const getAdapterManager = () => read();",
+    [limits]: "import { read } from './index'; export const getLimits = () => read();",
+    'ghost/core/boot.js': "require('./composition');",
+    [model]: read('adapter-manager'),
+    [legacyInventoryFile]: JSON.stringify({
+      services: { busy: { dependencyChecks: 'deferred' } },
+    }),
+    '.dependency-cruiser-known-violations.json': JSON.stringify([
+      { rule: 'composition-accessors', from: model, to: adapters },
+    ]),
+  });
+  // Boot registers and the accessors read the bridge; the model's pair is recorded.
+  const known = f.lint();
+  assert.equal(known.status, 0, known.stderr);
+
+  // A file that reads one instance and starts reading another is a new pair.
+  f.write(model, `${read('adapter-manager')} ${read('limits')}`);
+  const another = f.lint();
+  assert.equal(another.status, 1, another.stderr);
+  assert.match(another.stderr, new RegExp(`error composition-accessors: ${model} → ${limits}`));
+  // Reading the bridge directly fails too.
+  f.write(model, `${read('adapter-manager')} require('../../composition');`);
+  const direct = f.lint();
+  assert.equal(direct.status, 1, direct.stderr);
+  assert.match(direct.stderr, new RegExp(`error composition-accessors: ${model} → ${bridge}`));
+  // So does a service whose service checks are deferred.
+  f.write(model, read('adapter-manager'));
+  f.write(busy, "require('../../../composition/adapter-manager');");
+  const deferred = f.lint();
+  assert.equal(deferred.status, 1, deferred.stderr);
+  assert.match(deferred.stderr, new RegExp(`error composition-accessors: ${busy} → ${adapters}`));
+  // A pair that is gone must be removed.
+  f.write(busy, '');
+  f.write(model, '');
+  const stale = f.lint();
+  assert.equal(stale.status, 1, stale.stderr);
+  assert.match(stale.stderr, /stale known violation: .*user\.js → .*adapter-manager\.ts/);
+
+  // An entry names a Core file and an accessor, never the bridge itself.
+  for (const entry of [
+    { rule: 'composition-accessors', from: model, to: bridge },
+    { rule: 'composition-accessors', from: 'ghost/test/unit/user.test.js', to: adapters },
+  ]) {
+    f.write('.dependency-cruiser-known-violations.json', JSON.stringify([entry]));
+    assert.throws(() => readKnownViolations(f.root));
+  }
+});
+
+it('accepts the checked-in known violations', () => {
   assert.doesNotThrow(() => readKnownViolations(repository));
 });
 
